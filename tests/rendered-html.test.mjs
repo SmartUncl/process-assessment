@@ -15,9 +15,14 @@ test("exports two independent neutral surveys", async () => {
   ]);
 
   assert.match(communications, /Название компании/);
+  assert.match(communications, /Обязательное поле/);
   assert.match(communications, /клиентскими коммуникациями/);
   assert.match(medical, /Название клиники или медицинской организации/);
   assert.match(medical, /процесса медицинского приёма/);
+  assert.doesNotMatch(communications, /персональные контакты/);
+  assert.doesNotMatch(communications, /единственное поле со свободным ответом/i);
+  assert.doesNotMatch(communications, /Конфиденциальная диагностика/);
+  assert.doesNotMatch(communications, /Проверьте, что ответили/);
 });
 
 test("uses GitHub Pages asset prefixes", async () => {

@@ -9,7 +9,7 @@ import {
   surveys,
 } from "./survey-data";
 
-const SHEETS_ENDPOINT = "__GOOGLE_APPS_SCRIPT_URL__";
+const SHEETS_ENDPOINT = "https://script.google.com/macros/s/AKfycbwB4M0I6NW66111k4ujeUB4MTmLHA2fQ6VqGZ029LkuUgcF26ITB2jQkPYfUjVfyDYA/exec";
 
 type Status = "idle" | "sending" | "success" | "error";
 
@@ -25,6 +25,7 @@ export function SurveyForm({ surveyKey }: { surveyKey: SurveyKey }) {
   const partner = useRef("direct");
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState("");
+  const [missingQuestionId, setMissingQuestionId] = useState("");
   const [honeypot, setHoneypot] = useState("");
 
   useEffect(() => {
@@ -44,6 +45,7 @@ export function SurveyForm({ surveyKey }: { surveyKey: SurveyKey }) {
 
   function setSingle(questionId: string, value: string) {
     setAnswers((current) => ({ ...current, [questionId]: value }));
+    setMissingQuestionId((current) => (current === questionId ? "" : current));
     setError("");
   }
 
@@ -60,6 +62,9 @@ export function SurveyForm({ surveyKey }: { surveyKey: SurveyKey }) {
       if (question.maxSelections && next.length > question.maxSelections) return current;
       return { ...current, [question.id]: next };
     });
+    setMissingQuestionId((current) =>
+      current === question.id ? "" : current,
+    );
     setError("");
   }
 
@@ -70,10 +75,15 @@ export function SurveyForm({ surveyKey }: { surveyKey: SurveyKey }) {
       (question) => !answerExists(question, answers[question.id]),
     );
     if (missing) {
-      setError("Пожалуйста, ответьте на все вопросы.");
-      document.getElementById(`question-${missing.id}`)?.scrollIntoView({
+      setError("Пожалуйста, ответьте на выделенный вопрос.");
+      setMissingQuestionId(missing.id);
+      const missingQuestion = document.getElementById(`question-${missing.id}`);
+      missingQuestion?.scrollIntoView({
         behavior: "smooth",
         block: "center",
+      });
+      missingQuestion?.querySelector<HTMLElement>("input")?.focus({
+        preventScroll: true,
       });
       return;
     }
@@ -140,10 +150,6 @@ export function SurveyForm({ surveyKey }: { surveyKey: SurveyKey }) {
           <p className="eyebrow">{definition.eyebrow}</p>
           <h1>{definition.title}</h1>
           <p className="hero-description">{definition.description}</p>
-          <div className="privacy-note">
-            <span aria-hidden="true">●</span>
-            Мы не запрашиваем персональные контакты
-          </div>
         </div>
         <div className="hero-stat" aria-label={`${definition.questions.length} коротких вопросов`}>
           <strong>{definition.questions.length}</strong>
@@ -172,12 +178,29 @@ export function SurveyForm({ surveyKey }: { surveyKey: SurveyKey }) {
         />
         {definition.questions.map((question, index) => {
           const current = answers[question.id];
+          const isMissing = missingQuestionId === question.id;
           return (
-            <fieldset className="question-card" id={`question-${question.id}`} key={question.id}>
+            <fieldset
+              className={`question-card ${isMissing ? "invalid" : ""}`}
+              id={`question-${question.id}`}
+              key={question.id}
+              aria-invalid={isMissing}
+            >
               <legend>
                 <span className="question-number">{String(index + 1).padStart(2, "0")}</span>
-                <span className="question-title">{question.label}</span>
+                <span className="question-title">
+                  {question.label}
+                  {question.id === "company" && (
+                    <span className="required-mark" aria-hidden="true"> *</span>
+                  )}
+                </span>
               </legend>
+              {question.id === "company" && (
+                <p className="required-note">Обязательное поле</p>
+              )}
+              {isMissing && question.id !== "company" && (
+                <p className="question-error">Ответьте на этот вопрос</p>
+              )}
               {question.hint && <p className="question-hint">{question.hint}</p>}
               {question.type === "text" ? (
                 <input
@@ -220,10 +243,6 @@ export function SurveyForm({ surveyKey }: { surveyKey: SurveyKey }) {
         })}
 
         <section className="submit-card">
-          <div>
-            <p className="submit-title">Проверьте, что ответили на все вопросы</p>
-            <p>После отправки изменить ответы будет нельзя.</p>
-          </div>
           <button type="submit" disabled={status === "sending"}>
             {status === "sending" ? "Сохраняем…" : "Отправить ответы"}
             {status !== "sending" && <span aria-hidden="true">→</span>}
@@ -231,7 +250,6 @@ export function SurveyForm({ surveyKey }: { surveyKey: SurveyKey }) {
         </section>
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>
-      <footer>Конфиденциальная диагностика бизнес-процессов</footer>
     </main>
   );
 }

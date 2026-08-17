@@ -66,7 +66,6 @@ const clientCommunications: SurveyDefinition = {
     {
       id: "company",
       label: "Название компании",
-      hint: "Единственное поле со свободным ответом",
       type: "text",
       required: true,
     },
@@ -235,7 +234,6 @@ const medicalWorkflow: SurveyDefinition = {
     {
       id: "company",
       label: "Название клиники или медицинской организации",
-      hint: "Единственное поле со свободным ответом",
       type: "text",
       required: true,
     },
